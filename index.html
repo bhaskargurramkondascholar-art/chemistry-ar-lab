@@ -2,17 +2,24 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AR Chemistry Lab - BaSO₄ Precipitation</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Interactive AR Chemistry Simulator</title>
     
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.0.0/dist/aframe-extras.min.js"></script>
     
     <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
         body {
             margin: 0;
             overflow: hidden;
             font-family: 'Segoe UI', Arial, sans-serif;
+            touch-action: none;
         }
         
         #info-bar {
@@ -21,31 +28,30 @@
             width: 100%;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 15px;
+            padding: 12px 15px;
             z-index: 10000;
             box-shadow: 0 2px 10px rgba(0,0,0,0.3);
         }
         
         #info-bar h2 {
-            margin: 0;
+            margin: 0 0 8px 0;
             font-size: 18px;
         }
         
         #equation {
             background: rgba(255, 255, 255, 0.95);
             color: #333;
-            padding: 10px;
+            padding: 8px;
             border-radius: 8px;
-            margin-top: 8px;
             font-family: 'Courier New', monospace;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             text-align: center;
         }
         
         #status {
             margin-top: 6px;
-            font-size: 13px;
+            font-size: 12px;
             padding: 6px;
             background: rgba(0, 0, 0, 0.3);
             border-radius: 5px;
@@ -54,27 +60,71 @@
         
         .controls {
             position: fixed;
-            bottom: 20px;
+            bottom: 15px;
             width: 100%;
-            display: flex;
-            justify-content: center;
-            gap: 10px;
             z-index: 10000;
-            padding: 0 20px;
-            box-sizing: border-box;
+        }
+        
+        .slider-panel {
+            background: rgba(0, 0, 0, 0.85);
+            margin: 0 15px 10px 15px;
+            padding: 15px;
+            border-radius: 15px;
+            display: none;
+        }
+        
+        .slider-panel.active {
+            display: block;
+        }
+        
+        .slider-row {
+            margin-bottom: 12px;
+        }
+        
+        .slider-label {
+            color: white;
+            font-size: 13px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+        
+        .button-row {
+            display: flex;
+            gap: 8px;
+            margin: 0 15px;
         }
         
         button {
+            flex: 1;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             border: none;
-            padding: 12px 20px;
+            padding: 14px 10px;
             border-radius: 25px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             cursor: pointer;
             box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-            transition: all 0.3s ease;
+            transition: transform 0.1s;
         }
         
         button:active {
@@ -82,10 +132,66 @@
         }
         
         button:disabled {
-            background: linear-gradient(135deg, #ccc 0%, #999 100%);
-            cursor: not-allowed;
+            background: #666;
+            opacity: 0.5;
         }
-
+        
+        button.active {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+        }
+        
+        #chemical-info {
+            position: fixed;
+            left: 15px;
+            bottom: 200px;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            max-width: 200px;
+            font-size: 12px;
+            display: none;
+            z-index: 9999;
+        }
+        
+        #chemical-info.active {
+            display: block;
+        }
+        
+        #chemical-info h4 {
+            margin: 0 0 8px 0;
+            color: #667eea;
+        }
+        
+        #reaction-steps {
+            position: fixed;
+            right: 15px;
+            bottom: 200px;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            max-width: 180px;
+            font-size: 11px;
+            display: none;
+            z-index: 9999;
+        }
+        
+        #reaction-steps.active {
+            display: block;
+        }
+        
+        .step {
+            padding: 6px 0;
+            opacity: 0.4;
+        }
+        
+        .step.active {
+            opacity: 1;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
         video {
             position: fixed !important;
             top: 0 !important;
@@ -109,83 +215,140 @@
 <body>
     
     <div id="info-bar">
-        <h2>🧪 AR Chemistry Lab</h2>
+        <h2>🧪 Interactive AR Chemistry Simulator</h2>
         <div id="equation">BaCl₂(aq) + Na₂SO₄(aq) → BaSO₄(s)↓ + 2NaCl(aq)</div>
         <div id="status">📱 Point camera at Hiro marker</div>
     </div>
     
+    <div id="chemical-info">
+        <h4>📊 Chemical Info</h4>
+        <div id="chem-details">Select a beaker to see details</div>
+    </div>
+    
+    <div id="reaction-steps">
+        <h4>⚗️ Reaction Steps</h4>
+        <div class="step" id="step1">1. Solutions ready</div>
+        <div class="step" id="step2">2. Pouring</div>
+        <div class="step" id="step3">3. Mixing</div>
+        <div class="step" id="step4">4. Precipitating</div>
+        <div class="step" id="step5">5. Settling</div>
+        <div class="step" id="step6">6. Complete</div>
+    </div>
+    
     <div class="controls">
-        <button id="pour-btn" onclick="startReaction()" disabled>🧪 Pour Solutions</button>
-        <button id="micro-btn" onclick="toggleMicroscopic()">🔬 Microscopic</button>
-        <button id="reset-btn" onclick="resetExperiment()">🔄 Reset</button>
+        <div class="slider-panel" id="volume-control">
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>BaCl₂ Volume:</span>
+                    <span id="bacl2-vol">50 mL</span>
+                </div>
+                <input type="range" id="bacl2-slider" min="10" max="100" value="50">
+            </div>
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>Na₂SO₄ Volume:</span>
+                    <span id="na2so4-vol">50 mL</span>
+                </div>
+                <input type="range" id="na2so4-slider" min="10" max="100" value="50">
+            </div>
+        </div>
+        
+        <div class="button-row">
+            <button id="bacl2-btn" onclick="selectChemical('bacl2')">
+                Select BaCl₂
+            </button>
+            <button id="na2so4-btn" onclick="selectChemical('na2so4')">
+                Select Na₂SO₄
+            </button>
+        </div>
+        
+        <div class="button-row" style="margin-top: 8px;">
+            <button id="pour-btn" onclick="startPouring()" disabled>
+                🧪 Start Pouring
+            </button>
+            <button onclick="toggleInfo()">
+                📊 Info
+            </button>
+            <button onclick="resetExperiment()">
+                🔄 Reset
+            </button>
+        </div>
     </div>
 
     <a-scene
         embedded
-        arjs="sourceType: webcam; debugUIEnabled: false;"
+        arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;"
         vr-mode-ui="enabled: false"
-        renderer="logarithmicDepthBuffer: true;"
-        loading-screen="enabled: false">
+        renderer="logarithmicDepthBuffer: true; precision: medium;"
+        loading-screen="enabled: false"
+        device-orientation-permission-ui="enabled: false">
         
-        <a-entity camera></a-entity>
+        <a-entity camera look-controls="enabled: false" wasd-controls="enabled: false"></a-entity>
         
-        <a-marker preset="hiro" id="main-marker" emitevents="true">
+        <a-marker preset="hiro" id="main-marker" emitevents="true" smooth="true">
             
-            <a-box position="0 -0.05 0" scale="1.2 0.02 0.8" color="#8B4513" shadow></a-box>
+            <a-plane position="0 -0.05 0" rotation="-90 0 0" width="1.5" height="1" color="#654321" shadow></a-plane>
             
-            <!-- Left Beaker -->
-            <a-entity id="beaker-bacl2" position="-0.35 0 0">
-                <a-cylinder radius="0.1" height="0.3" color="#E3F2FD" opacity="0.3" position="0 0.15 0" material="transparent: true; side: double"></a-cylinder>
-                <a-cylinder id="solution-bacl2" radius="0.09" height="0.22" color="#2196F3" opacity="0.7" position="0 0.11 0" material="transparent: true"></a-cylinder>
-                <a-text value="BaCl2(aq)" align="center" color="#1976D2" width="0.6" position="0 0.4 0"></a-text>
+            <!-- BaCl2 Beaker -->
+            <a-entity id="beaker-bacl2" position="-0.4 0 -0.1" class="interactive">
+                <a-cylinder radius="0.12" height="0.35" position="0 0.175 0" color="#B3E5FC" opacity="0.3" material="transparent: true; side: double"></a-cylinder>
+                <a-torus radius="0.12" radius-tubular="0.008" position="0 0.35 0" rotation="90 0 0" color="#2196F3"></a-torus>
+                
+                <a-cylinder id="solution-bacl2" radius="0.11" height="0.25" position="0 0.125 0" color="#2196F3" opacity="0.7" material="transparent: true">
+                    <a-animation begin="pour" attribute="scale" to="1 0.3 1" dur="2000"></a-animation>
+                    <a-animation begin="pour" attribute="opacity" to="0.3" dur="2000"></a-animation>
+                </a-cylinder>
+                
+                <a-text value="BaCl2" align="center" color="#1565C0" width="0.7" position="0 0.45 0" font="roboto"></a-text>
+                <a-text value="Barium Chloride\n(Aqueous)" align="center" color="white" width="0.5" position="0 0.38 0" font="roboto" wrap-count="20"></a-text>
+                
+                <a-ring id="bacl2-select" radius-inner="0.14" radius-outer="0.16" position="0 -0.06 0" rotation="-90 0 0" color="#FFD700" opacity="0"></a-ring>
+                
+                <a-plane width="0.2" height="0.15" position="0.15 0.2 0" rotation="0 -25 0" color="white" opacity="0.9"></a-plane>
+                <a-text value="50mL\nClear\nSolution" align="center" color="black" width="0.35" position="0.15 0.2 0.01" rotation="0 -25 0" font="roboto"></a-text>
             </a-entity>
             
-            <!-- Right Beaker -->
-            <a-entity id="beaker-na2so4" position="0.35 0 0">
-                <a-cylinder radius="0.1" height="0.3" color="#E3F2FD" opacity="0.3" position="0 0.15 0" material="transparent: true; side: double"></a-cylinder>
-                <a-cylinder id="solution-na2so4" radius="0.09" height="0.22" color="#4CAF50" opacity="0.7" position="0 0.11 0" material="transparent: true"></a-cylinder>
-                <a-text value="Na2SO4(aq)" align="center" color="#00796B" width="0.6" position="0 0.4 0"></a-text>
+            <!-- Na2SO4 Beaker -->
+            <a-entity id="beaker-na2so4" position="0.4 0 -0.1" class="interactive">
+                <a-cylinder radius="0.12" height="0.35" position="0 0.175 0" color="#C8E6C9" opacity="0.3" material="transparent: true; side: double"></a-cylinder>
+                <a-torus radius="0.12" radius-tubular="0.008" position="0 0.35 0" rotation="90 0 0" color="#4CAF50"></a-torus>
+                
+                <a-cylinder id="solution-na2so4" radius="0.11" height="0.25" position="0 0.125 0" color="#4CAF50" opacity="0.7" material="transparent: true">
+                    <a-animation begin="pour" attribute="scale" to="1 0.3 1" dur="2000"></a-animation>
+                    <a-animation begin="pour" attribute="opacity" to="0.3" dur="2000"></a-animation>
+                </a-cylinder>
+                
+                <a-text value="Na2SO4" align="center" color="#2E7D32" width="0.7" position="0 0.45 0" font="roboto"></a-text>
+                <a-text value="Sodium Sulfate\n(Aqueous)" align="center" color="white" width="0.5" position="0 0.38 0" font="roboto" wrap-count="20"></a-text>
+                
+                <a-ring id="na2so4-select" radius-inner="0.14" radius-outer="0.16" position="0 -0.06 0" rotation="-90 0 0" color="#FFD700" opacity="0"></a-ring>
+                
+                <a-plane width="0.2" height="0.15" position="-0.15 0.2 0" rotation="0 25 0" color="white" opacity="0.9"></a-plane>
+                <a-text value="50mL\nClear\nSolution" align="center" color="black" width="0.35" position="-0.15 0.2 0.01" rotation="0 25 0" font="roboto"></a-text>
             </a-entity>
             
             <!-- Reaction Beaker -->
             <a-entity id="reaction-beaker" position="0 0 0.35" visible="false">
-                <a-cylinder radius="0.14" height="0.4" color="#E3F2FD" opacity="0.3" position="0 0.2 0" material="transparent: true; side: double"></a-cylinder>
-                <a-cylinder id="mixed-solution" radius="0.13" height="0.3" color="#E0F7FA" opacity="0.6" position="0 0.15 0" material="transparent: true"></a-cylinder>
-                <a-cylinder id="cloudy-overlay" radius="0.13" height="0.3" color="#FFFFFF" opacity="0" position="0 0.15 0" material="transparent: true"></a-cylinder>
+                <a-cylinder radius="0.15" height="0.42" position="0 0.21 0" color="#E3F2FD" opacity="0.3" material="transparent: true; side: double"></a-cylinder>
+                <a-torus radius="0.15" radius-tubular="0.01" position="0 0.42 0" rotation="90 0 0" color="#90CAF9"></a-torus>
                 
-                <!-- Falling particles -->
-                <a-entity id="precipitate-visual" position="0 0.3 0" visible="false">
-                    <a-sphere radius="0.01" color="white" position="0.02 0 0.01" animation="property: position; to: 0.02 -0.25 0.01; dur: 2000; loop: true; easing: linear"></a-sphere>
-                    <a-sphere radius="0.009" color="white" position="-0.03 0 -0.02" animation="property: position; to: -0.03 -0.25 -0.02; dur: 2200; loop: true; easing: linear; delay: 200"></a-sphere>
-                    <a-sphere radius="0.011" color="white" position="0.04 0 0.03" animation="property: position; to: 0.04 -0.25 0.03; dur: 1800; loop: true; easing: linear; delay: 400"></a-sphere>
-                    <a-sphere radius="0.008" color="white" position="-0.01 0 0.04" animation="property: position; to: -0.01 -0.25 0.04; dur: 2100; loop: true; easing: linear; delay: 600"></a-sphere>
+                <a-cylinder id="mixed-solution" radius="0.14" height="0.32" position="0 0.16 0" color="#E0F7FA" opacity="0.6" material="transparent: true"></a-cylinder>
+                <a-cylinder id="cloudy-layer" radius="0.14" height="0.32" position="0 0.16 0" color="#FFFFFF" opacity="0" material="transparent: true"></a-cylinder>
+                
+                <a-entity id="falling-particles" position="0 0.32 0" visible="false">
+                    <a-sphere radius="0.012" color="white" position="0.03 0 0.02" animation="property: position; to: 0.03 -0.3 0.02; dur: 2000; loop: true; easing: linear"></a-sphere>
+                    <a-sphere radius="0.01" color="white" position="-0.04 0 -0.03" animation="property: position; to: -0.04 -0.3 -0.03; dur: 2200; loop: true; easing: linear; delay: 200"></a-sphere>
+                    <a-sphere radius="0.013" color="white" position="0.05 0 0.04" animation="property: position; to: 0.05 -0.3 0.04; dur: 1800; loop: true; easing: linear; delay: 400"></a-sphere>
+                    <a-sphere radius="0.009" color="white" position="-0.02 0 0.05" animation="property: position; to: -0.02 -0.3 0.05; dur: 2100; loop: true; easing: linear; delay: 600"></a-sphere>
+                    <a-sphere radius="0.011" color="white" position="0.06 0 -0.02" animation="property: position; to: 0.06 -0.3 -0.02; dur: 1900; loop: true; easing: linear; delay: 800"></a-sphere>
                 </a-entity>
                 
-                <a-cylinder id="settled-precipitate" radius="0.13" height="0.05" color="#FFFFFF" opacity="0" position="0 0.025 0" material="shader: flat"></a-cylinder>
-                <a-text value="BaSO4(s) + NaCl(aq)" align="center" color="#E65100" width="0.7" position="0 0.5 0"></a-text>
-            </a-entity>
-            
-            <!-- Microscopic View -->
-            <a-entity id="microscopic-view" visible="false" position="0 0.4 0">
-                <a-box width="0.5" height="0.35" depth="0.5" color="#1A237E" opacity="0.1" wireframe="true"></a-box>
+                <a-cylinder id="precipitate-layer" radius="0.14" height="0.06" position="0 0.03 0" color="#FFFFFF" opacity="0" material="shader: flat"></a-cylinder>
                 
-                <a-sphere position="-0.15 0.08 0.1" radius="0.03" color="#64B5F6" animation="property: position; to: -0.02 -0.1 -0.08; dur: 2200; loop: true; dir: alternate; easing: easeInOutQuad">
-                    <a-text value="Ba²⁺" align="center" width="0.2" position="0 0.05 0" color="white"></a-text>
-                </a-sphere>
+                <a-text value="Reaction\nIn Progress" align="center" color="#E65100" width="0.8" position="0 0.52 0" font="roboto"></a-text>
                 
-                <a-sphere position="0.12 0.06 -0.05" radius="0.022" color="#81C784" animation="property: position; to: -0.1 -0.08 0.1; dur: 2400; loop: true; dir: alternate; easing: easeInOutQuad">
-                    <a-text value="Cl⁻" align="center" width="0.15" position="0 0.04 0" color="white"></a-text>
-                </a-sphere>
-                
-                <a-sphere position="-0.08 -0.05 -0.1" radius="0.025" color="#FFB74D" animation="property: position; to: 0.1 0.1 0.08; dur: 2300; loop: true; dir: alternate; easing: easeInOutQuad">
-                    <a-text value="Na⁺" align="center" width="0.17" position="0 0.04 0" color="white"></a-text>
-                </a-sphere>
-                
-                <a-sphere position="0.14 -0.07 0.08" radius="0.032" color="#E57373" animation="property: position; to: -0.12 0.1 -0.1; dur: 2500; loop: true; dir: alternate; easing: easeInOutQuad">
-                    <a-text value="SO₄²⁻" align="center" width="0.22" position="0 0.05 0" color="white"></a-text>
-                </a-sphere>
-                
-                <a-text value="Microscopic Ion Movement" align="center" color="#FFFFFF" width="0.7" position="0 0.25 0"></a-text>
+                <a-plane width="0.25" height="0.2" position="0.2 0.25 0" rotation="0 -20 0" color="white" opacity="0.9"></a-plane>
+                <a-text id="reaction-label" value="Mixed\nSolution\nPrecipitating" align="center" color="black" width="0.45" position="0.2 0.25 0.01" rotation="0 -20 0" font="roboto"></a-text>
             </a-entity>
             
         </a-marker>
@@ -193,82 +356,241 @@
     </a-scene>
 
     <script>
-        let reactionStarted = false;
-        let microscopicVisible = false;
-        let markerDetected = false;
+        let state = {
+            markerDetected: false,
+            selectedChemical: null,
+            bacl2Volume: 50,
+            na2so4Volume: 50,
+            reactionStarted: false,
+            currentStep: 1,
+            infoVisible: false,
+            stepsVisible: false
+        };
         
+        // Component registration
         AFRAME.registerComponent('emitevents', {
             init: function() {
                 const marker = this.el;
-                marker.addEventListener('markerFound', function() {
-                    console.log('Marker detected!');
-                    markerDetected = true;
-                    updateStatus('✓ Marker detected! Ready to start.');
+                marker.addEventListener('markerFound', () => {
+                    console.log('✅ Marker found!');
+                    state.markerDetected = true;
+                    updateStatus('✅ Marker detected! Select chemicals to begin.');
                     document.getElementById('pour-btn').disabled = false;
+                    activateStep(1);
                 });
-                marker.addEventListener('markerLost', function() {
-                    markerDetected = false;
-                    updateStatus('⚠️ Marker lost. Point at marker.');
+                marker.addEventListener('markerLost', () => {
+                    console.log('⚠️ Marker lost');
+                    state.markerDetected = false;
+                    updateStatus('⚠️ Marker lost. Point camera at marker.');
                 });
             }
         });
+        
+        // Slider controls
+        document.getElementById('bacl2-slider').oninput = function() {
+            state.bacl2Volume = this.value;
+            document.getElementById('bacl2-vol').textContent = this.value + ' mL';
+        };
+        
+        document.getElementById('na2so4-slider').oninput = function() {
+            state.na2so4Volume = this.value;
+            document.getElementById('na2so4-vol').textContent = this.value + ' mL';
+        };
+        
+        function selectChemical(chemical) {
+            state.selectedChemical = chemical;
+            
+            // Update UI
+            document.getElementById('bacl2-btn').classList.remove('active');
+            document.getElementById('na2so4-btn').classList.remove('active');
+            document.getElementById(chemical + '-btn').classList.add('active');
+            
+            // Show selection ring
+            document.getElementById('bacl2-select').setAttribute('opacity', chemical === 'bacl2' ? '1' : '0');
+            document.getElementById('na2so4-select').setAttribute('opacity', chemical === 'na2so4' ? '1' : '0');
+            
+            // Show volume control
+            document.getElementById('volume-control').classList.add('active');
+            
+            // Show chemical info
+            showChemicalInfo(chemical);
+            
+            updateStatus(`Selected ${chemical === 'bacl2' ? 'Barium Chloride' : 'Sodium Sulfate'}. Adjust volume and click Pour.`);
+        }
+        
+        function showChemicalInfo(chemical) {
+            const info = {
+                bacl2: `<strong>Barium Chloride (BaCl₂)</strong><br>
+                        Molecular Weight: 208.23 g/mol<br>
+                        Appearance: White crystals<br>
+                        Solubility: Highly soluble in water<br>
+                        Ion: Ba²⁺ (barium cation)`,
+                na2so4: `<strong>Sodium Sulfate (Na₂SO₄)</strong><br>
+                         Molecular Weight: 142.04 g/mol<br>
+                         Appearance: White powder<br>
+                         Solubility: Soluble in water<br>
+                         Ion: SO₄²⁻ (sulfate anion)`
+            };
+            
+            document.getElementById('chem-details').innerHTML = info[chemical];
+            document.getElementById('chemical-info').classList.add('active');
+        }
+        
+        function startPouring() {
+            if (state.reactionStarted || !state.markerDetected) return;
+            
+            state.reactionStarted = true;
+            document.getElementById('pour-btn').disabled = true;
+            document.getElementById('reaction-steps').classList.add('active');
+            
+            // Step 1: Ready
+            activateStep(1);
+            updateStatus(`Pouring ${state.bacl2Volume}mL BaCl₂ + ${state.na2so4Volume}mL Na₂SO₄...`);
+            
+            setTimeout(() => {
+                // Step 2: Pouring
+                activateStep(2);
+                updateStatus('Step 2: Pouring solutions together...');
+                
+                // Trigger pour animations
+                document.getElementById('solution-bacl2').emit('pour');
+                document.getElementById('solution-na2so4').emit('pour');
+                
+            }, 2000);
+            
+            setTimeout(() => {
+                // Step 3: Mixing
+                activateStep(3);
+                updateStatus('Step 3: Solutions mixing...');
+                document.getElementById('reaction-beaker').setAttribute('visible', 'true');
+                
+            }, 4000);
+            
+            setTimeout(() => {
+                // Step 4: Precipitation
+                activateStep(4);
+                updateStatus('Step 4: White precipitate forming!');
+                
+                document.getElementById('cloudy-layer').setAttribute('animation', {
+                    property: 'opacity',
+                    to: 0.7,
+                    dur: 2000,
+                    easing: 'easeInOutQuad'
+                });
+                
+                document.getElementById('falling-particles').setAttribute('visible', 'true');
+                document.getElementById('reaction-label').setAttribute('value', 'BaSO4\nForming!\nWhite ppt.');
+                
+            }, 6500);
+            
+            setTimeout(() => {
+                // Step 5: Settling
+                activateStep(5);
+                updateStatus('Step 5: Precipitate settling to bottom...');
+                
+                document.getElementById('cloudy-layer').setAttribute('animation', {
+                    property: 'opacity',
+                    to: 0.2,
+                    dur: 3000
+                });
+                
+            }, 10000);
+            
+            setTimeout(() => {
+                // Step 6: Complete
+                activateStep(6);
+                document.getElementById('falling-particles').setAttribute('visible', 'false');
+                
+                document.getElementById('precipitate-layer').setAttribute('animation', {
+                    property: 'opacity',
+                    from: 0,
+                    to: 0.95,
+                    dur: 2000
+                });
+                
+                document.getElementById('reaction-label').setAttribute('value', 'BaSO4(s)\nSettled\nComplete!');
+                updateStatus('✅ Reaction Complete! White BaSO₄ precipitate formed at bottom.');
+                document.getElementById('pour-btn').textContent = '✓ Complete';
+                
+            }, 13500);
+        }
+        
+        function activateStep(stepNum) {
+            state.currentStep = stepNum;
+            for (let i = 1; i <= 6; i++) {
+                document.getElementById('step' + i).classList.remove('active');
+            }
+            document.getElementById('step' + stepNum).classList.add('active');
+        }
+        
+        function toggleInfo() {
+            state.infoVisible = !state.infoVisible;
+            if (state.infoVisible) {
+                document.getElementById('chemical-info').classList.add('active');
+                document.getElementById('reaction-steps').classList.add('active');
+            } else {
+                document.getElementById('chemical-info').classList.remove('active');
+                document.getElementById('reaction-steps').classList.remove('active');
+            }
+        }
+        
+        function resetExperiment() {
+            if (confirm('Reset experiment?')) {
+                location.reload();
+            }
+        }
         
         function updateStatus(message) {
             document.getElementById('status').textContent = message;
         }
         
-        function startReaction() {
-            if (reactionStarted || !markerDetected) return;
-            reactionStarted = true;
-            document.getElementById('pour-btn').disabled = true;
+        // Camera initialization with better error handling
+        window.addEventListener('load', () => {
+            console.log('🧪 AR Chemistry Lab loaded');
             
-            updateStatus('Step 1: Pouring solutions...');
-            
-            setTimeout(() => {
-                updateStatus('Step 2: Mixing...');
-                document.getElementById('solution-bacl2').setAttribute('animation', {property: 'opacity', to: 0, dur: 1500});
-                document.getElementById('solution-na2so4').setAttribute('animation', {property: 'opacity', to: 0, dur: 1500});
-                document.getElementById('reaction-beaker').setAttribute('visible', 'true');
-            }, 1000);
-            
-            setTimeout(() => {
-                updateStatus('Step 3: Precipitation forming!');
-                document.getElementById('cloudy-overlay').setAttribute('animation', {property: 'opacity', to: 0.6, dur: 2000});
-                document.getElementById('precipitate-visual').setAttribute('visible', 'true');
-            }, 3500);
-            
-            setTimeout(() => {
-                updateStatus('Step 4: Settling...');
-                document.getElementById('cloudy-overlay').setAttribute('animation', {property: 'opacity', to: 0.2, dur: 2000});
-            }, 7000);
-            
-            setTimeout(() => {
-                document.getElementById('precipitate-visual').setAttribute('visible', 'false');
-                document.getElementById('settled-precipitate').setAttribute('animation', {property: 'opacity', from: 0, to: 0.95, dur: 2000});
-                updateStatus('✅ Complete! White BaSO₄ precipitate formed.');
-                document.getElementById('pour-btn').textContent = '✓ Complete';
-            }, 10000);
-        }
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                })
+                .then(stream => {
+                    console.log('✅ Camera access granted');
+                    console.log('Camera settings:', stream.getVideoTracks()[0].getSettings());
+                    updateStatus('📱 Camera ready! Point at Hiro marker.');
+                })
+                .catch(err => {
+                    console.error('❌ Camera error:', err);
+                    updateStatus('❌ Camera error: ' + err.message);
+                    
+                    // Specific error messages
+                    if (err.name === 'NotAllowedError') {
+                        alert('Camera permission denied!\n\nPlease:\n1. Go to browser settings\n2. Allow camera access\n3. Reload this page');
+                    } else if (err.name === 'NotFoundError') {
+                        alert('No camera found on this device!');
+                    } else {
+                        alert('Camera error: ' + err.message + '\n\nTry:\n1. Close other apps using camera\n2. Reload page\n3. Use Chrome browser');
+                    }
+                });
+            } else {
+                alert('Camera not supported on this browser!\n\nPlease use:\n- Chrome on Android\n- Safari on iPhone');
+            }
+        });
         
-        function toggleMicroscopic() {
-            microscopicVisible = !microscopicVisible;
-            document.getElementById('microscopic-view').setAttribute('visible', microscopicVisible);
-            document.getElementById('micro-btn').textContent = microscopicVisible ? '🔬 Hide' : '🔬 Microscopic';
-        }
-        
-        function resetExperiment() {
-            location.reload();
-        }
-        
-        navigator.mediaDevices.getUserMedia({video: true})
-            .then(() => {
-                console.log('Camera access granted');
-                updateStatus('📱 Point camera at Hiro marker');
-            })
-            .catch(err => {
-                console.error('Camera error:', err);
-                updateStatus('❌ Camera access denied');
-            });
+        // Force video visibility
+        setTimeout(() => {
+            const video = document.querySelector('video');
+            if (video) {
+                video.style.display = 'block';
+                video.style.visibility = 'visible';
+                video.style.opacity = '1';
+                video.play();
+                console.log('✅ Video element activated');
+            }
+        }, 2000);
     </script>
 </body>
 </html>
